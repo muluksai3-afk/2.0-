@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "AgentProfile": {
+      "title": "AgentProfile",
+      "description": "Configurable AI agent specialist participating in multi-agent orchestration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Display name of the agent." },
+        "provider": {
+          "type": "string",
+          "enum": ["OPENAI_CHATGPT", "ANTHROPIC_CLAUDE", "GOOGLE_GEMINI", "DEEPSEEK", "PERPLEXITY", "CUSTOM"],
+          "description": "AI provider persona or live connector type."
+        },
+        "modelLabel": { "type": "string", "description": "Model label shown in the UI." },
+        "role": { "type": "string", "description": "Specialist role used during task distribution." },
+        "systemPrompt": { "type": "string", "description": "Persona and instruction prompt for the agent." },
+        "accentColorKey": {
+          "type": "string",
+          "enum": ["CYAN", "VIOLET", "EMERALD", "AMBER", "CORAL", "BLUE"],
+          "description": "Semantic badge accent color key."
+        },
+        "enabled": { "type": "boolean", "description": "Whether the agent accepts new distributed subtasks." },
+        "totalRuns": { "type": "integer", "description": "Total subtasks assigned to this agent." },
+        "totalTokens": { "type": "integer", "description": "Cumulative estimated output tokens." },
+        "avgLatencyMs": { "type": "integer", "description": "Rolling average subtask latency in milliseconds." },
+        "successCount": { "type": "integer", "description": "Successful subtask completions." },
+        "failureCount": { "type": "integer", "description": "Failed subtask attempts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "name", "provider", "modelLabel", "role", "systemPrompt",
+        "accentColorKey", "enabled", "totalRuns", "totalTokens", "avgLatencyMs",
+        "successCount", "failureCount", "createdAt", "updatedAt"
+      ]
+    },
+    "WorkflowConfig": {
+      "title": "WorkflowConfig",
+      "description": "Customizable orchestration workflow defining execution mode and stages.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Workflow display name." },
+        "description": { "type": "string", "description": "Brief explanation of the workflow strategy." },
+        "executionMode": {
+          "type": "string",
+          "enum": ["HYBRID", "PARALLEL", "SEQUENTIAL"],
+          "description": "How subtasks are scheduled across agents."
+        },
+        "enableCritiquePass": { "type": "boolean", "description": "Whether to run a peer review critique stage before synthesis." },
+        "maxSubtasks": { "type": "integer", "description": "Maximum number of subtasks distributed per run (2-6)." },
+        "synthesisStyle": {
+          "type": "string",
+          "enum": ["EXECUTIVE", "TECHNICAL", "ACTION_PLAN", "DEEP_RESEARCH"],
+          "description": "Formatting style for the final deliverable."
+        },
+        "stageNames": { "type": "array", "description": "Ordered custom stage names (1-8 items)." },
+        "defaultSelected": { "type": "boolean", "description": "Whether this workflow is selected by default on the dashboard." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "name", "description", "executionMode", "enableCritiquePass",
+        "maxSubtasks", "synthesisStyle", "stageNames", "defaultSelected", "createdAt", "updatedAt"
+      ]
+    },
+    "TaskRun": {
+      "title": "TaskRun",
+      "description": "A multi-agent collaborative task execution record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "goal": { "type": "string", "description": "The user's submitted task or objective." },
+        "workflowId": { "type": "string", "description": "ID of the workflow used for this run." },
+        "workflowName": { "type": "string", "description": "Snapshot name of the workflow." },
+        "executionMode": {
+          "type": "string",
+          "enum": ["HYBRID", "PARALLEL", "SEQUENTIAL"],
+          "description": "Execution mode used for this run."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PLANNING", "RUNNING", "REVIEWING", "SYNTHESIZING", "COMPLETED", "FAILED", "CANCELLED"],
+          "description": "Current lifecycle status of the orchestration run."
+        },
+        "progressPercent": { "type": "integer", "description": "Overall completion percentage (0-100)." },
+        "totalTokens": { "type": "integer", "description": "Total estimated tokens produced across all subtasks." },
+        "totalLatencyMs": { "type": "integer", "description": "Total wall-clock duration in milliseconds." },
+        "subtaskCount": { "type": "integer", "description": "Total number of distributed subtasks." },
+        "completedCount": { "type": "integer", "description": "Number of completed subtasks." },
+        "activeAgentCount": { "type": "integer", "description": "Number of active agents participating in this run." },
+        "finalOutput": { "type": "string", "description": "Synthesized final deliverable text." },
+        "errorMessage": { "type": "string", "description": "Error details if the run failed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "goal", "workflowId", "workflowName", "executionMode", "status",
+        "progressPercent", "totalTokens", "totalLatencyMs", "subtaskCount",
+        "completedCount", "activeAgentCount", "finalOutput", "errorMessage", "createdAt", "updatedAt"
+      ]
+    },
+    "SubtaskItem": {
+      "title": "SubtaskItem",
+      "description": "An individual subtask distributed to a specific AI agent during a run.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "runId": { "type": "string", "description": "Parent TaskRun document ID." },
+        "orderIndex": { "type": "integer", "description": "Sequence index within the run." },
+        "title": { "type": "string", "description": "Short subtask title." },
+        "instruction": { "type": "string", "description": "Actionable instruction assigned to the agent." },
+        "agentId": { "type": "string", "description": "Assigned agent ID." },
+        "agentName": { "type": "string", "description": "Assigned agent name snapshot." },
+        "agentProvider": {
+          "type": "string",
+          "enum": ["OPENAI_CHATGPT", "ANTHROPIC_CLAUDE", "GOOGLE_GEMINI", "DEEPSEEK", "PERPLEXITY", "CUSTOM"],
+          "description": "Assigned agent provider snapshot."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"],
+          "description": "Subtask execution status."
+        },
+        "outputText": { "type": "string", "description": "Generated output text from the agent." },
+        "latencyMs": { "type": "integer", "description": "Subtask execution latency in milliseconds." },
+        "tokenEstimate": { "type": "integer", "description": "Estimated output token count." },
+        "dependsOnIndex": { "type": "integer", "description": "Index of prerequisite subtask, or -1 for independent." },
+        "engineUsed": { "type": "string", "description": "Execution backend description (e.g. Gemini 4 Hydrogen or Live OpenAI API)." },
+        "errorMessage": { "type": "string", "description": "Error detail if the subtask failed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId", "runId", "orderIndex", "title", "instruction", "agentId", "agentName",
+        "agentProvider", "status", "outputText", "latencyMs", "tokenEstimate",
+        "dependsOnIndex", "engineUsed", "errorMessage", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/AgentProfile" },
+      "description": "Per-user AI agent configurations and accumulated performance analytics."
+    },
+    "/users/{userId}/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/WorkflowConfig" },
+      "description": "Per-user customizable orchestration workflows."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": { "$ref": "#/entities/TaskRun" },
+      "description": "Per-user multi-agent task execution runs."
+    },
+    "/users/{userId}/runs/{runId}/subtasks/{subtaskId}": {
+      "schema": { "$ref": "#/entities/SubtaskItem" },
+      "description": "Per-run distributed subtasks assigned to specialist agents."
+    }
+  }
+}

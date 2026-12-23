@@ -1,0 +1,265 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProvider(provider) {
+      return provider in [
+        'OPENAI_CHATGPT',
+        'ANTHROPIC_CLAUDE',
+        'GOOGLE_GEMINI',
+        'DEEPSEEK',
+        'PERPLEXITY',
+        'CUSTOM'
+      ];
+    }
+
+    function isValidColorKey(colorKey) {
+      return colorKey in ['CYAN', 'VIOLET', 'EMERALD', 'AMBER', 'CORAL', 'BLUE'];
+    }
+
+    function isValidExecutionMode(mode) {
+      return mode in ['HYBRID', 'PARALLEL', 'SEQUENTIAL'];
+    }
+
+    function isValidSynthesisStyle(style) {
+      return style in ['EXECUTIVE', 'TECHNICAL', 'ACTION_PLAN', 'DEEP_RESEARCH'];
+    }
+
+    function isValidRunStatus(status) {
+      return status in ['PLANNING', 'RUNNING', 'REVIEWING', 'SYNTHESIZING', 'COMPLETED', 'FAILED', 'CANCELLED'];
+    }
+
+    function isTerminalRunStatus(status) {
+      return status in ['COMPLETED', 'FAILED', 'CANCELLED'];
+    }
+
+    function isValidSubtaskStatus(status) {
+      return status in ['PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED'];
+    }
+
+    function isTerminalSubtaskStatus(status) {
+      return status in ['COMPLETED', 'FAILED', 'CANCELLED'];
+    }
+
+    function isValidAgent(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.provider is string && isValidProvider(data.provider) &&
+             data.modelLabel is string && data.modelLabel.size() >= 1 && data.modelLabel.size() <= 80 &&
+             data.role is string && data.role.size() >= 1 && data.role.size() <= 80 &&
+             data.systemPrompt is string && data.systemPrompt.size() >= 1 && data.systemPrompt.size() <= 2000 &&
+             data.accentColorKey is string && isValidColorKey(data.accentColorKey) &&
+             data.enabled is bool &&
+             data.totalRuns is int && data.totalRuns >= 0 &&
+             data.totalTokens is int && data.totalTokens >= 0 &&
+             data.avgLatencyMs is int && data.avgLatencyMs >= 0 &&
+             data.successCount is int && data.successCount >= 0 &&
+             data.failureCount is int && data.failureCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkflow(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.executionMode is string && isValidExecutionMode(data.executionMode) &&
+             data.enableCritiquePass is bool &&
+             data.maxSubtasks is int && data.maxSubtasks >= 2 && data.maxSubtasks <= 6 &&
+             data.synthesisStyle is string && isValidSynthesisStyle(data.synthesisStyle) &&
+             data.stageNames is list && data.stageNames.size() >= 1 && data.stageNames.size() <= 8 &&
+             data.stageNames[0] is string &&
+             data.defaultSelected is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRun(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.goal is string && data.goal.size() >= 1 && data.goal.size() <= 2000 &&
+             data.workflowId is string && data.workflowId.size() >= 1 && data.workflowId.size() <= 128 &&
+             data.workflowName is string && data.workflowName.size() >= 1 && data.workflowName.size() <= 80 &&
+             data.executionMode is string && isValidExecutionMode(data.executionMode) &&
+             data.status is string && isValidRunStatus(data.status) &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+             data.totalTokens is int && data.totalTokens >= 0 &&
+             data.totalLatencyMs is int && data.totalLatencyMs >= 0 &&
+             data.subtaskCount is int && data.subtaskCount >= 0 && data.subtaskCount <= 12 &&
+             data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 12 &&
+             data.activeAgentCount is int && data.activeAgentCount >= 0 && data.activeAgentCount <= 50 &&
+             data.finalOutput is string && data.finalOutput.size() <= 50000 &&
+             data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubtask(data, userId, runId) {
+      return data.userId is string && data.userId == userId &&
+             data.runId is string && data.runId == runId &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 11 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.instruction is string && data.instruction.size() >= 1 && data.instruction.size() <= 4000 &&
+             data.agentId is string && data.agentId.size() >= 1 && data.agentId.size() <= 128 &&
+             data.agentName is string && data.agentName.size() >= 1 && data.agentName.size() <= 80 &&
+             data.agentProvider is string && isValidProvider(data.agentProvider) &&
+             data.status is string && isValidSubtaskStatus(data.status) &&
+             data.outputText is string && data.outputText.size() <= 30000 &&
+             data.latencyMs is int && data.latencyMs >= 0 &&
+             data.tokenEstimate is int && data.tokenEstimate >= 0 &&
+             data.dependsOnIndex is int && data.dependsOnIndex >= -1 && data.dependsOnIndex <= 11 &&
+             data.engineUsed is string && data.engineUsed.size() <= 80 &&
+             data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/agents/{agentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(agentId);
+      allow create: if isOwner(userId) &&
+                       isValidId(agentId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'provider', 'modelLabel', 'role', 'systemPrompt',
+                         'accentColorKey', 'enabled', 'totalRuns', 'totalTokens', 'avgLatencyMs',
+                         'successCount', 'failureCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'provider', 'modelLabel', 'role', 'systemPrompt',
+                         'accentColorKey', 'enabled', 'totalRuns', 'totalTokens', 'avgLatencyMs',
+                         'successCount', 'failureCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidAgent(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(agentId) &&
+                       isValidAgent(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'provider', 'modelLabel', 'role', 'systemPrompt',
+                         'accentColorKey', 'enabled', 'totalRuns', 'totalTokens',
+                         'avgLatencyMs', 'successCount', 'failureCount', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(agentId);
+    }
+
+    match /users/{userId}/workflows/{workflowId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(workflowId);
+      allow create: if isOwner(userId) &&
+                       isValidId(workflowId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'description', 'executionMode', 'enableCritiquePass',
+                         'maxSubtasks', 'synthesisStyle', 'stageNames', 'defaultSelected',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'description', 'executionMode', 'enableCritiquePass',
+                         'maxSubtasks', 'synthesisStyle', 'stageNames', 'defaultSelected',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidWorkflow(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(workflowId) &&
+                       isValidWorkflow(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'description', 'executionMode', 'enableCritiquePass',
+                         'maxSubtasks', 'synthesisStyle', 'stageNames', 'defaultSelected',
+                         'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(workflowId);
+    }
+
+    match /users/{userId}/runs/{runId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(runId);
+      allow create: if isOwner(userId) &&
+                       isValidId(runId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'goal', 'workflowId', 'workflowName', 'executionMode',
+                         'status', 'progressPercent', 'totalTokens', 'totalLatencyMs',
+                         'subtaskCount', 'completedCount', 'activeAgentCount',
+                         'finalOutput', 'errorMessage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'goal', 'workflowId', 'workflowName', 'executionMode',
+                         'status', 'progressPercent', 'totalTokens', 'totalLatencyMs',
+                         'subtaskCount', 'completedCount', 'activeAgentCount',
+                         'finalOutput', 'errorMessage', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidRun(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(runId) &&
+                       isValidRun(incoming(), userId) &&
+                       !isTerminalRunStatus(existing().status) &&
+                       incoming().userId == existing().userId &&
+                       incoming().goal == existing().goal &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'progressPercent', 'totalTokens', 'totalLatencyMs',
+                         'subtaskCount', 'completedCount', 'finalOutput', 'errorMessage',
+                         'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(runId);
+
+      match /subtasks/{subtaskId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(runId) && isValidId(subtaskId);
+        allow create: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         isValidId(subtaskId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'runId', 'orderIndex', 'title', 'instruction',
+                           'agentId', 'agentName', 'agentProvider', 'status', 'outputText',
+                           'latencyMs', 'tokenEstimate', 'dependsOnIndex', 'engineUsed',
+                           'errorMessage', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'runId', 'orderIndex', 'title', 'instruction',
+                           'agentId', 'agentName', 'agentProvider', 'status', 'outputText',
+                           'latencyMs', 'tokenEstimate', 'dependsOnIndex', 'engineUsed',
+                           'errorMessage', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidSubtask(incoming(), userId, runId);
+        allow update: if isOwner(userId) &&
+                         isValidId(runId) &&
+                         isValidId(subtaskId) &&
+                         isValidSubtask(incoming(), userId, runId) &&
+                         !isTerminalSubtaskStatus(existing().status) &&
+                         incoming().userId == existing().userId &&
+                         incoming().runId == existing().runId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'outputText', 'latencyMs', 'tokenEstimate',
+                           'engineUsed', 'errorMessage', 'updatedAt'
+                         ]);
+        allow delete: if isOwner(userId) && isValidId(runId) && isValidId(subtaskId);
+      }
+    }
+  }
+}
